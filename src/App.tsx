@@ -117,6 +117,7 @@ export function App() {
   const busyRef = useRef(false);
   const queuedRef = useRef<WorkerRequest | null>(null);
   const sentAreasRef = useRef(new Map<number, Stroke[]>());
+  const wandTimerRef = useRef(0);
 
   const requestRender = useCallback((request: WorkerRequest) => {
     // Only the newest request is kept while the worker is busy, so dragging a slider never builds a backlog.
@@ -263,8 +264,15 @@ export function App() {
     setWandRange(range);
     const last = strokes[strokes.length - 1];
     if (last?.tool !== 'wand') return;
-    const stroke = selectWithWand(last.x, last.y, range);
-    if (stroke) editStrokes(id, (list) => [...list.slice(0, -1), stroke]);
+    // Large selections take a moment, so wait for a pause instead of recalculating on every slider step.
+    clearTimeout(wandTimerRef.current);
+    wandTimerRef.current = window.setTimeout(() => {
+      const stroke = selectWithWand(last.x, last.y, range);
+      if (!stroke) return;
+      editStrokes(id, (list) =>
+        list[list.length - 1] === last ? [...list.slice(0, -1), stroke] : list,
+      );
+    }, 60);
   };
 
   const closePanel = () => {
@@ -520,6 +528,7 @@ export function App() {
                   <output>{swap.tolerance}</output>
                   <input
                     type="range"
+                    aria-label="Color range"
                     min={5}
                     max={90}
                     value={swap.tolerance}
@@ -531,6 +540,7 @@ export function App() {
                   <output>{swap.shading}%</output>
                   <input
                     type="range"
+                    aria-label="Shading"
                     min={0}
                     max={200}
                     value={swap.shading}
@@ -576,6 +586,7 @@ export function App() {
                         <output>{wandRange}</output>
                         <input
                           type="range"
+                          aria-label="Wand range"
                           min={1}
                           max={100}
                           value={wandRange}
@@ -589,6 +600,7 @@ export function App() {
                         <output>{brushPercent}</output>
                         <input
                           type="range"
+                          aria-label="Brush size"
                           min={1}
                           max={30}
                           value={brushPercent}
